@@ -350,7 +350,7 @@ const COLS=["rqs","deadlines","milestones","chapters","articles","searches","ide
 /* ---------- state ---------- */
 const S={meta:{},rqs:[],deadlines:[],milestones:[],chapters:[],articles:[],searches:[],ideas:[],advisor:[],files:[]};
 let db=null, assets=null, canWrite=true, loaded=false, loadTimer=null;
-const ui={pickView:"review",pickId:null,artStatus:"All",artQuery:"",ideasView:"map",zoom:1,logView:"advisor",openCh:{}};
+const ui={pickView:"review",pickScope:"trials",pickId:null,artStatus:"All",artQuery:"",ideasView:"map",zoom:1,logView:"advisor",openCh:{}};
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -447,6 +447,13 @@ function viewHome(v){
   h+='<dl class="kv"><dt>Advisor</dt><dd>'+esc(m.advisor||"Not set")+'</dd><dt>Stage</dt><dd>'+esc(m.stage||"Not set")+'</dd><dt>Next milestone</dt><dd>'+esc(m.nextMilestone||"Not set")+'</dd></dl></section>';
   h+='<section class="panel"><span class="eyebrow">Toward 25 verified studies</span><div class="ringwrap" style="margin-top:8px"><svg class="ring" width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="'+c.counted+' of 25 verified eligible studies"><circle cx="56" cy="56" r="'+R+'" fill="none" stroke="var(--sunk)" stroke-width="11"/><circle cx="56" cy="56" r="'+R+'" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+(C*pct).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 56 56)"/><text x="56" y="56" text-anchor="middle" font-size="27" font-weight="700" fill="var(--ink)">'+c.counted+'</text><text x="56" y="76" text-anchor="middle" font-size="12" fill="var(--muted)">of 25</text></svg><div class="small"><p style="margin:0 0 6px"><b>'+(25-c.counted>0?(25-c.counted)+' to go.':'Target reached.')+'</b></p><p class="muted" style="margin:0">Only fully verified studies count here.</p></div></div>';
   h+='<div class="funnel">'+[["Identified",c.identified],["Screened",c.screened],["Verified",c.verified],["Eligible",c.eligible],["Excluded",c.excluded]].map(x=>'<div><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join("")+'</div></section></div>';
+
+  h+='<section class="panel mystory"><div class="panel-h"><h3>My story</h3><a class="btn ghost" href="'+BRIEF_URL+'" target="_blank" rel="noopener">Full brief</a></div>';
+  h+='<p style="margin:0 0 8px"><b>The plot:</b> knowing about your health does not always mean doing something about it. This review asks whether adults with higher health literacy actually behave differently: taking medications, managing chronic conditions, eating and moving in healthier ways, and using preventive care.</p>';
+  h+='<p class="small" style="margin:0 0 8px"><b>Right now:</b> topic approval comes first. Finish choosing articles, then send the synthesis and research questions to your advisor. Chapters start after approval.</p>';
+  h+='<p class="small" style="margin:0 0 4px"><b>RQ1 (main):</b> What is the relationship between health literacy and health-related behaviors among adults?</p><p class="small" style="margin:0 0 8px"><b>RQ1a (supporting):</b> Which health-related behaviors are most consistently associated with health literacy among adults?</p>';
+  h+='<p class="small" style="margin:0 0 4px"><b>What the evidence seems to say</b></p><ol class="small" style="margin:0;padding-left:20px"><li>Medication adherence and chronic disease self-care show the most consistent link.</li><li>Healthy lifestyle behaviors are mostly linked, with a few null results.</li><li>Preventive care (screening, vaccines) is mixed.</li><li>Knowing is not enough: trust, self-efficacy and social support shape the link.</li><li>Health literacy can be built, and behavior can follow (trials).</li></ol>';
+  h+='<p class="small muted" style="margin:8px 0 0">Adults only: studies that include anyone under 18 are moved to Excluded but kept for reference.</p></section>';
 
   h+='<div class="grid2">';
   h+='<section class="panel"><div class="panel-h"><h3>Research questions</h3><button class="btn ghost" data-act="addRq">Add</button></div>';
@@ -549,9 +556,11 @@ const ART_FIELDS=[
 
 /* ---------- PICK (choose the final 20 to 25) ---------- */
 const PICKS={keep:{l:"Keep",c:"k",tone:"good",hint:"Marks Identified"},maybe:{l:"Maybe",c:"m",tone:"warn",hint:"Decide later"},drop:{l:"Drop",c:"d",tone:"bad",hint:"Leave out"}};
-const BRIEF_URL="https://claude.ai/artifact/SQsbWM4rgLaTvmoTQgwSq4";
+const BRIEF_URL="https://claude.ai/artifact/X7SL5N3M3m29x748rfCq7U";
 function byAid(a,b){return String(a.aid||"").localeCompare(String(b.aid||""),undefined,{numeric:true})||newest(a,b);}
 function pickPool(){return S.articles.filter(a=>isCounted(a)||(a.status==="Identified"&&!a.quick)).sort(byAid);}
+function isTrial(a){return a.trial==="rct";}
+function scopedPool(){const p=pickPool();return ui.pickScope==="trials"?p.filter(isTrial):p;}
 function pickOf(a){if(a.status==="Identified")return "keep";return (a.pick==="maybe"||a.pick==="drop")?a.pick:null;}
 function newFinds(){return S.articles.filter(a=>a.quick&&a.verified!==true).sort(newest);}
 function pickTally(pool){const t={keep:0,maybe:0,drop:0,none:0};pool.forEach(a=>{t[pickOf(a)||"none"]++;});return t;}
@@ -572,10 +581,14 @@ function goalPanel(pool,t){
   return h+'</section>';
 }
 function viewPick(v){
-  const pool=pickPool(), t=pickTally(pool);
+  const all=pickPool(), tAll=pickTally(all), nTr=all.filter(isTrial).length;
+  if(ui.pickScope==="trials"&&!nTr)ui.pickScope="all";
+  const pool=scopedPool(), t=pickTally(pool);
   let h='<div class="stack">';
   h+='<div class="story"><b>The question you are answering</b><p>When adults understand health information better, do they actually act on it? Keep a study if it helps answer that. <a href="'+BRIEF_URL+'" target="_blank" rel="noopener">Read your story brief</a></p></div>';
-  h+=goalPanel(pool,t);
+  h+=goalPanel(all,tAll);
+  h+='<div class="seg" role="group" aria-label="Which studies">'+[["trials","Trials first ("+nTr+")"],["all","All studies ("+all.length+")"]].map(x=>'<button data-act="pickScope" data-v="'+x[0]+'" aria-pressed="'+(ui.pickScope===x[0])+'">'+x[1]+'</button>').join("")+'</div>';
+  if(ui.pickScope==="trials")h+='<p class="small muted" style="margin:-6px 0 0">These are the verified randomized trials. Start here, then go to All studies for the cross-sectional and other designs you are checking with your advisor.</p>';
   h+='<div class="seg" role="group" aria-label="Show">'+[["review","One at a time"],["keep","Keep "+t.keep],["maybe","Maybe "+t.maybe],["drop","Drop "+t.drop]].map(x=>'<button data-act="pickView" data-v="'+x[0]+'" aria-pressed="'+(ui.pickView===x[0])+'">'+x[1]+'</button>').join("")+'</div>';
   if(!pool.length)h+='<div class="empty">Your verified studies will appear here once they load.</div>';
   else if(ui.pickView==="review")h+=pickReview(pool,t);
@@ -589,11 +602,12 @@ function viewPick(v){
 }
 function pickReview(pool,t){
   const a=pickCurrent(pool);
+  if(!a&&ui.pickScope==="trials")return '<section class="panel" style="text-align:center"><h3>All '+pool.length+' trials have a decision</h3><p class="small muted">Next, go through the rest of your verified studies.</p><div class="row" style="justify-content:center"><button class="btn primary" data-act="pickScope" data-v="all">Go to all studies</button><button class="btn" data-act="pickGo" data-id="'+pool[0].id+'">Go through trials again</button></div></section>';
   if(!a)return '<section class="panel" style="text-align:center"><h3>All '+pool.length+' studies have a decision</h3><p class="small muted">You kept '+t.keep+'. Look over your Keep list, then sort out any Maybes.</p><div class="row" style="justify-content:center"><button class="btn primary" data-act="pickView" data-v="keep">See my Keep list</button><button class="btn" data-act="pickGo" data-id="'+pool[0].id+'">Go through again</button></div></section>';
   const i=pool.indexOf(a);
   const doi=String(a.doi||"");const href=/^https?:/i.test(doi)?doi:(/^10\./.test(doi)?"https://doi.org/"+doi:"");
   const facts=[["Study type",a.design],["Who was studied",[a.population,a.n?"n = "+a.n:""].filter(Boolean).join(", ")],["Health literacy measured with",a.hlMeasure],["Behavior measured",a.behavior],["What they found",a.findings,1],["Weak spots",a.limitations,1]].filter(f=>f[1]);
-  let h='<div class="pcard"><div class="row"><span class="mono">'+esc(a.aid||"")+'</span><span class="pill info">'+esc(themeName(a.theme))+'</span>'+(a.verified!==true?'<span class="pill bad">Not verified</span>':'')+(a.year?'<span class="mono muted">'+esc(a.year)+'</span>':'')+(a.country?'<span class="small muted">'+esc(a.country)+'</span>':'')+(pickOf(a)?'<span class="pill '+PICKS[pickOf(a)].tone+'">'+(pickOf(a)==="keep"?"Keep (Identified)":PICKS[pickOf(a)].l)+'</span>':'')+'</div>';
+  let h='<div class="pcard"><div class="row"><span class="mono">'+esc(a.aid||"")+'</span><span class="pill info">'+esc(themeName(a.theme))+'</span>'+(isTrial(a)?'<span class="pill good">Randomized trial</span>':'')+(a.verified!==true?'<span class="pill bad">Not verified</span>':'')+(a.year?'<span class="mono muted">'+esc(a.year)+'</span>':'')+(a.country?'<span class="small muted">'+esc(a.country)+'</span>':'')+(pickOf(a)?'<span class="pill '+PICKS[pickOf(a)].tone+'">'+(pickOf(a)==="keep"?"Keep (Identified)":PICKS[pickOf(a)].l)+'</span>':'')+'</div>';
   h+='<div class="cite">'+esc(a.citation||"No citation")+'</div>';
   h+='<dl class="facts">'+facts.map(f=>'<div'+(f[2]?' class="wide"':'')+'><dt>'+esc(f[0])+'</dt><dd>'+esc(f[1])+'</dd></div>').join("")+'</dl>';
   if(href)h+='<p class="small" style="margin:10px 0 0"><a href="'+esc(href)+'" target="_blank" rel="noopener">Open the article</a></p>';
@@ -615,7 +629,7 @@ function pickList(pool,which){
 }
 function nextUndecided(pool,from){for(let j=1;j<=pool.length;j++){const x=pool[(from+j)%pool.length];if(!pickOf(x))return x;}return null;}
 async function pickSet(id,val,stay){
-  const pool=pickPool();const a=pool.find(x=>x.id===id)||find("articles",id);if(!a)return;
+  const pool=scopedPool();const a=pool.find(x=>x.id===id)||find("articles",id);if(!a)return;
   const v=pickOf(a)===val&&stay?null:val;
   const ok=await patch("articles/"+id,{pick:v,status:v==="keep"?"Identified":"Eligible",pickedAt:Date.now()});if(!ok)return;
   if(stay)return;
@@ -788,8 +802,9 @@ document.addEventListener("click",async e=>{
       onDelete:c?()=>remove("chapters",c.id):null});break;}
     case "pickView":ui.pickView=val;if(val==="review"&&ui.pickId==="done")ui.pickId=null;render(true);break;
     case "pickSet":pickSet(id,val,!!t.dataset.stay);break;
-    case "pickStep":{const pool=pickPool();const cur=pickCurrent(pool);const i=Math.max(0,pool.indexOf(cur));const nx=pool[Math.min(pool.length-1,Math.max(0,i+(+val)))];if(nx){ui.pickId=nx.id;render(true);window.scrollTo(0,0);}break;}
-    case "pickGo":ui.pickId=id;ui.pickView="review";render(true);window.scrollTo(0,0);break;
+    case "pickStep":{const pool=scopedPool();const cur=pickCurrent(pool);const i=Math.max(0,pool.indexOf(cur));const nx=pool[Math.min(pool.length-1,Math.max(0,i+(+val)))];if(nx){ui.pickId=nx.id;render(true);window.scrollTo(0,0);}break;}
+    case "pickScope":ui.pickScope=val;ui.pickId=null;ui.pickView="review";render(true);break;
+    case "pickGo":{const g=find("articles",id);if(g&&!isTrial(g))ui.pickScope="all";}ui.pickId=id;ui.pickView="review";render(true);window.scrollTo(0,0);break;
     case "pickCopy":{const ta=$("#pickText");if(!ta)break;ta.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(ta.value);ok=true;}}catch(_){}if(!ok){try{ok=document.execCommand("copy");}catch(_){}}toast(ok?"Copied":"Press and hold the text to copy it");break;}
     case "quickAdd":quickAdd();break;
     case "exportBackup":exportBackup();break;
