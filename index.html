@@ -15,6 +15,8 @@
 (function(){
 "use strict";
 window.OFFLINE=true;
+window.APP_VERSION="ktd-v8";
+window.updateApp=async function(){try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs){await r.unregister();}}if(window.caches){for(const k of await caches.keys())await caches.delete(k);}}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);};
 const DBN="knowing-to-doing", VER=1;
 let idb=null;
 function openIdb(){return new Promise((res,rej)=>{const r=indexedDB.open(DBN,VER);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("kv"))d.createObjectStore("kv");if(!d.objectStoreNames.contains("blobs"))d.createObjectStore("blobs");};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
@@ -731,7 +733,7 @@ function viewFiles(v){
   let h='<div class="panel-h"><div><h2>Context and files</h2><p class="small muted" style="margin:2px 0 0">Meeting notes, PDFs, screenshots, links to LiveBinders or saved articles.</p></div></div>';
   h+='<div class="row" style="margin-bottom:12px"><label class="btn primary" for="fileIn" '+(assets?'':'aria-disabled="true" style="opacity:.5"')+'>'+icon('<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',18)+'Upload file</label><input type="file" id="fileIn" hidden '+(assets?'':'disabled')+' accept="image/*,application/pdf,text/plain,text/markdown,text/csv,application/json,.md,.txt,.csv"><button class="btn" data-act="addLink">'+icon('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',18)+'Add link</button><button class="btn" data-act="addNote">Add note</button></div>';
   if(!assets)h+='<p class="small muted" style="margin:-4px 0 12px">Uploads are available to editors when the page is open in Claude.</p>';
-  if(window.OFFLINE){h+='<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Backup and import</h3><span class="small muted" id="lastBk"></span></div><p class="small muted" style="margin:0 0 10px">Everything is saved on this phone only. Download a backup now and then. To bring in new studies or another device\'s changes, import a dashboard file.</p><div class="row"><button class="btn primary" data-act="loadCloud">Load latest from Claude</button><button class="btn" data-act="exportBackup">Download backup</button><label class="btn" for="importIn">Import file</label><input type="file" id="importIn" hidden accept="application/json,.json"><select id="importMode" class="btn" aria-label="How to import"><option value="merge">Add and update</option><option value="replace">Replace everything</option></select></div><p class="hint" id="importMsg" style="margin:8px 0 0">Add and update keeps your own entries and updates any with the same ID. Uploaded files stay on the phone and are not included in backups.</p></section>';}
+  if(window.OFFLINE){h+='<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Backup and import</h3><span class="small muted" id="lastBk"></span></div><p class="small muted" style="margin:0 0 10px">Everything is saved on this phone only. Download a backup now and then. To bring in new studies or another device\'s changes, import a dashboard file.</p><div class="row"><button class="btn primary" data-act="loadCloud">Load latest from Claude</button><button class="btn" data-act="exportBackup">Download backup</button><button class="btn" data-act="updateApp">Update app</button><label class="btn" for="importIn">Import file</label><input type="file" id="importIn" hidden accept="application/json,.json"><select id="importMode" class="btn" aria-label="How to import"><option value="merge">Add and update</option><option value="replace">Replace everything</option></select></div><p class="hint" id="importMsg" style="margin:8px 0 0">Add and update keeps your own entries and updates any with the same ID. Uploaded files stay on the phone and are not included in backups.</p><p class="hint" style="margin:6px 0 0">App version: '+esc(window.APP_VERSION||"")+'. Update app gets the newest version and keeps your data.</p></section>';}
   h+='<section class="panel">';
   if(!list.length)h+='<div class="empty">Nothing added yet. Upload a PDF or photo, or paste a link.</div>';
   list.forEach(f=>{const ext=f.kind==="link"?"LINK":f.kind==="note"?"NOTE":(String(f.name||"").split(".").pop()||"FILE").slice(0,4).toUpperCase();const href=f.kind==="link"?f.url:(f.assetId?"/_blob/"+f.assetId:null);
@@ -808,6 +810,7 @@ document.addEventListener("click",async e=>{
     case "pickCopy":{const ta=$("#pickText");if(!ta)break;ta.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(ta.value);ok=true;}}catch(_){}if(!ok){try{ok=document.execCommand("copy");}catch(_){}}toast(ok?"Copied":"Press and hold the text to copy it");break;}
     case "quickAdd":quickAdd();break;
     case "exportBackup":exportBackup();break;
+    case "updateApp":toast("Updating...");window.updateApp();break;
     case "loadCloud":loadCloud(false);break;
     case "artFilter":ui.artStatus=val;fillArticles();break;
     case "addArticle":simpleEdit("articles",ART_FIELDS,"Add article",null,{status:"Identified",verified:false,design:"Not yet checked",fullText:"Not checked",rq:"Unclear"},["citation"]);break;
@@ -836,7 +839,7 @@ $("#fab").addEventListener("click",()=>ideaForm(null));
 function setBanner(t){$("#banner").innerHTML=t?'<div class="banner">'+esc(t)+'</div>':"";}
 function setSync(ok,t){$("#syncDot").className="dot"+(ok?" ok":"");$("#syncText").textContent=t;}
 let pending=false;
-function mark(){if(!loaded){loaded=true;clearTimeout(loadTimer);setBanner("");setSync(true,window.OFFLINE?"On this phone":(canWrite?"Saved live":"View only"));}if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();});}
+function mark(){if(!loaded){loaded=true;clearTimeout(loadTimer);setBanner("");setSync(true,window.OFFLINE?"On this phone, "+String(window.APP_VERSION||"").replace("ktd-",""):(canWrite?"Saved live":"View only"));}if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();});}
 function onErr(e){if(e&&e.code==="revoked"){setSync(false,"Disconnected");setBanner("This view lost access to the saved data.");}}
 async function boot(){
   if(window.OFFLINE){window.offlineData.persist();window.offlineData.counts().then(c=>{if(!Object.values(c).some(n=>n>0))loadCloud(true);});}

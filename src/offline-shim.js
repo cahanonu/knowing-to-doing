@@ -3,6 +3,8 @@
 (function(){
 "use strict";
 window.OFFLINE=true;
+window.APP_VERSION="ktd-v8";
+window.updateApp=async function(){try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs){await r.unregister();}}if(window.caches){for(const k of await caches.keys())await caches.delete(k);}}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);};
 const DBN="knowing-to-doing", VER=1;
 let idb=null;
 function openIdb(){return new Promise((res,rej)=>{const r=indexedDB.open(DBN,VER);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("kv"))d.createObjectStore("kv");if(!d.objectStoreNames.contains("blobs"))d.createObjectStore("blobs");};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}

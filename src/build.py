@@ -6,14 +6,14 @@ def rep(a,b,count=1):
     global src
     assert a in src, a[:80]
     src=src.replace(a,b,count)
-rep('setSync(true,canWrite?"Saved live":"View only")','setSync(true,window.OFFLINE?"On this phone":(canWrite?"Saved live":"View only"))')
+rep('setSync(true,canWrite?"Saved live":"View only")','setSync(true,window.OFFLINE?"On this phone, "+String(window.APP_VERSION||"").replace("ktd-",""):(canWrite?"Saved live":"View only"))')
 rep('Open questions for Dr. Rae','Open questions for your advisor')
 rep('a document for Dr. Rae.','a document for your advisor.')
 # empty-state banner on Home
 rep("  let h='<div class=\"stack\">';\n  h+='<div class=\"hero\">","  let h='<div class=\"stack\">';\n  if(window.OFFLINE&&!S.rqs.length&&!S.articles.length&&!S.chapters.length)h+='<div class=\"banner\">Nothing is saved in this app yet. Tap the button below to load your chapters, studies and notes.<div style=\"margin-top:10px\"><button class=\"btn primary\" data-act=\"loadCloud\">Load my dissertation</button></div></div>';\n  h+='<div class=\"hero\">")
 # backup panel in Files
 rep("""  h+='<section class="panel">';
-  if(!list.length)h+='<div class="empty">Nothing added yet.""","""  if(window.OFFLINE){h+='<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Backup and import</h3><span class="small muted" id="lastBk"></span></div><p class="small muted" style="margin:0 0 10px">Everything is saved on this phone only. Download a backup now and then. To bring in new studies or another device\\'s changes, import a dashboard file.</p><div class="row"><button class="btn primary" data-act="loadCloud">Load latest from Claude</button><button class="btn" data-act="exportBackup">Download backup</button><label class="btn" for="importIn">Import file</label><input type="file" id="importIn" hidden accept="application/json,.json"><select id="importMode" class="btn" aria-label="How to import"><option value="merge">Add and update</option><option value="replace">Replace everything</option></select></div><p class="hint" id="importMsg" style="margin:8px 0 0">Add and update keeps your own entries and updates any with the same ID. Uploaded files stay on the phone and are not included in backups.</p></section>';}
+  if(!list.length)h+='<div class="empty">Nothing added yet.""","""  if(window.OFFLINE){h+='<section class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Backup and import</h3><span class="small muted" id="lastBk"></span></div><p class="small muted" style="margin:0 0 10px">Everything is saved on this phone only. Download a backup now and then. To bring in new studies or another device\\'s changes, import a dashboard file.</p><div class="row"><button class="btn primary" data-act="loadCloud">Load latest from Claude</button><button class="btn" data-act="exportBackup">Download backup</button><button class="btn" data-act="updateApp">Update app</button><label class="btn" for="importIn">Import file</label><input type="file" id="importIn" hidden accept="application/json,.json"><select id="importMode" class="btn" aria-label="How to import"><option value="merge">Add and update</option><option value="replace">Replace everything</option></select></div><p class="hint" id="importMsg" style="margin:8px 0 0">Add and update keeps your own entries and updates any with the same ID. Uploaded files stay on the phone and are not included in backups.</p><p class="hint" style="margin:6px 0 0">App version: '+esc(window.APP_VERSION||"")+'. Update app gets the newest version and keeps your data.</p></section>';}
   h+='<section class="panel">';
   if(!list.length)h+='<div class="empty">Nothing added yet.""")
 rep("""  const fi=$("#fileIn");if(fi)fi.addEventListener("change",onUpload);""","""  const fi=$("#fileIn");if(fi)fi.addEventListener("change",onUpload);
@@ -45,6 +45,7 @@ async function exportBackup(){
 
 /* ---------- actions ---------- */""")
 rep("""    case "artFilter":""","""    case "exportBackup":exportBackup();break;
+    case "updateApp":toast("Updating...");window.updateApp();break;
     case "loadCloud":loadCloud(false);break;
     case "artFilter":""")
 # ask for persistent storage once data exists
