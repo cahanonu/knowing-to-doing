@@ -60,11 +60,13 @@ document.addEventListener("click",async e=>{const a=e.target.closest&&e.target.c
 window.claude={use:async n=>{await ready;return n==="db"?db:n==="user"?user:n==="assets"?assets:null;}};
 
 /* backup and import */
+/* When merging, never undo the person's own picks: keep their Keep/Maybe/Drop, notes, and an "Identified" status. */
+function keepMine(c,cur,inc){const out=Object.assign({},cur,inc);if(c==="articles"){["pick","pickNote","pickedAt"].forEach(k=>{if(cur[k]!==undefined&&inc[k]===undefined)out[k]=cur[k];});if(cur.status==="Identified"||cur.pick)out.status=cur.status;}return out;}
 window.offlineData={
   exportObject(){return{app:"knowing-to-doing",version:1,exportedAt:new Date().toISOString(),collections:clone(state.collections)};},
   async importObject(obj,mode){await ready;if(!obj||typeof obj!=="object"||!obj.collections||typeof obj.collections!=="object")throw new Error("This file is not a dashboard backup.");
     let n=0;if(mode==="replace")state.collections={};
-    for(const c of Object.keys(obj.collections)){if(!/^[a-z]+$/.test(c))continue;const src=obj.collections[c];if(!src||typeof src!=="object")continue;for(const id of Object.keys(src)){if(src[id]&&typeof src[id]==="object"){col(c)[id]=clone(src[id]);n++;}}}
+    for(const c of Object.keys(obj.collections)){if(!/^[a-z]+$/.test(c))continue;const src=obj.collections[c];if(!src||typeof src!=="object")continue;for(const id of Object.keys(src)){if(src[id]&&typeof src[id]==="object"){const cur=col(c)[id];col(c)[id]=(mode!=="replace"&&cur&&typeof cur==="object")?keepMine(c,cur,clone(src[id])):clone(src[id]);n++;}}}
     if(idb)await kvSet("state",state);emitAll();return n;},
   async counts(){await ready;const o={};Object.keys(state.collections).forEach(c=>o[c]=Object.keys(state.collections[c]).length);return o;},
   async lastBackup(){await ready;return idb?kvGet("lastBackup"):null;},
@@ -130,7 +132,7 @@ a{color:var(--accent)}
 .shell{max-width:1180px;margin:0 auto;display:flex;gap:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 120px}
 .rail{display:none}
 main{flex:1;min-width:0}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 .tab{background:none;border:0;padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;color:var(--muted);font-weight:600}
 .tab svg{width:22px;height:22px}
 .tab[aria-current="page"]{color:var(--accent)}
@@ -256,6 +258,47 @@ main{flex:1;min-width:0}
 .filecard:first-child{border-top:0}
 .ficon{width:38px;height:38px;border-radius:9px;background:var(--info-soft);color:var(--accent);display:grid;place-items:center;font-size:.66rem;font-weight:800;flex:none;font-family:var(--mono)}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}}
+
+/* pick */
+.plot{margin:10px 0 0;font-size:.9rem;border-left:3px solid var(--lit);padding:2px 0 2px 10px}
+.story{background:var(--lit-soft);border-radius:var(--r);padding:12px 14px;font-size:.9rem}
+.story b{display:block;font-family:var(--display);font-size:1rem;margin-bottom:2px}
+.story p{margin:0}
+.goal{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.goal .big{font-family:var(--display);font-size:2rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.gbar{position:relative;height:12px;background:var(--sunk);border-radius:99px;margin:10px 0 4px;overflow:hidden}
+.gbar i{position:absolute;left:0;top:0;bottom:0;background:var(--good);border-radius:99px}
+.gbar u{position:absolute;top:0;bottom:0;left:66.67%;width:16.67%;background:var(--good-soft);opacity:.9;text-decoration:none;mix-blend-mode:multiply}
+.gscale{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);font-family:var(--mono)}
+.tally{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.pcard .cite{font-size:1rem;line-height:1.45;margin:8px 0 12px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:1fr;gap:10px;margin:0}
+.facts div{background:var(--sunk);border-radius:10px;padding:9px 12px}
+.facts dt{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.facts dd{margin:2px 0 0;overflow-wrap:anywhere}
+@media (min-width:720px){.facts{grid-template-columns:1fr 1fr}.facts .wide{grid-column:1 / -1}}
+.choose{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--surface);padding:8px 0}
+@media (min-width:900px){.choose{bottom:0}}
+.choose button{border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:14px 4px;font-weight:700;font-size:1rem;display:flex;flex-direction:column;align-items:center;gap:2px}
+.choose button small{font-weight:500;font-size:.72rem;color:var(--muted)}
+.choose .k{color:var(--good);border-color:var(--good)}
+.choose .m{color:var(--warn);border-color:var(--warn)}
+.choose .d{color:var(--bad);border-color:var(--bad)}
+.choose .k[aria-pressed="true"]{background:var(--good);color:var(--surface)}
+.choose .m[aria-pressed="true"]{background:var(--warn);color:var(--surface)}
+.choose .d[aria-pressed="true"]{background:var(--bad);color:var(--surface)}
+.choose button[aria-pressed="true"] small{color:inherit}
+.pnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.note{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;min-height:64px;resize:vertical;margin-top:4px}
+.prow{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.mini{display:flex;gap:4px;flex:none}
+.mini button{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:34px;height:34px;font-weight:800;font-size:.8rem;color:var(--muted)}
+.mini button[aria-pressed="true"].k{background:var(--good);border-color:var(--good);color:var(--surface)}
+.mini button[aria-pressed="true"].m{background:var(--warn);border-color:var(--warn);color:var(--surface)}
+.mini button[aria-pressed="true"].d{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+.copybox{width:100%;min-height:160px;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px;font-size:.8rem;margin-top:10px}
 </style>
 
 <header class="top"><div class="top-in">
@@ -279,6 +322,7 @@ main{flex:1;min-width:0}
 /* ---------- constants ---------- */
 const TABS=[
   {id:"home",label:"Home",icon:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'},
+  {id:"pick",label:"Pick",icon:'<circle cx="12" cy="12" r="8.5"/><path d="M8 12.5l2.6 2.6L16.2 9.4"/>'},
   {id:"chapters",label:"Chapters",icon:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6M9 8h3"/>'},
   {id:"articles",label:"Articles",icon:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>'},
   {id:"ideas",label:"Ideas",icon:'<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="18" r="2"/><path d="M10 10.5L6.5 7.5M14 10.5l3.5-3M10.3 13.8l-3 3.6M13.8 13.8l2.8 2.8"/>'},
@@ -306,7 +350,7 @@ const COLS=["rqs","deadlines","milestones","chapters","articles","searches","ide
 /* ---------- state ---------- */
 const S={meta:{},rqs:[],deadlines:[],milestones:[],chapters:[],articles:[],searches:[],ideas:[],advisor:[],files:[]};
 let db=null, assets=null, canWrite=true, loaded=false, loadTimer=null;
-const ui={artStatus:"All",artQuery:"",ideasView:"map",zoom:1,logView:"advisor",openCh:{}};
+const ui={pickView:"review",pickId:null,artStatus:"All",artQuery:"",ideasView:"map",zoom:1,logView:"advisor",openCh:{}};
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -317,9 +361,10 @@ function newest(a,b){return (b.createdAt||0)-(a.createdAt||0);}
 function icon(p,sz){return '<svg viewBox="0 0 24 24" width="'+(sz||22)+'" height="'+(sz||22)+'" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';}
 function toast(msg){const r=$("#toastRoot");r.innerHTML='<div class="toast" role="status">'+esc(msg)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>{r.innerHTML="";},2600);}
 function errMsg(e){const c=e&&e.code;if(c==="quota_exceeded")return "Storage is full. Delete some entries or files, then try again.";if(c==="invalid_argument")return "That change could not be saved. You may have view-only access.";if(c==="file_too_large")return "That file is over the 20 MB limit.";return "Could not save right now. Check your connection and try again.";}
+function isCounted(x){return x.verified===true&&(x.status==="Eligible"||x.status==="Identified");}
 function counts(){
   const a=S.articles;
-  const counted=a.filter(x=>x.status==="Eligible"&&x.verified===true);
+  const counted=a.filter(isCounted);
   return {identified:a.length,screened:a.filter(x=>x.status&&x.status!=="Identified").length,verified:a.filter(x=>x.verified===true).length,eligible:a.filter(x=>x.status==="Eligible").length,excluded:a.filter(x=>x.status==="Excluded").length,counted:counted.length,countedList:counted};
 }
 function statusPill(s){const m={"Eligible":"good","Excluded":"bad","Potentially eligible":"info","Screening":"warn","Background only":"lit"};return '<span class="pill '+(m[s]||"")+'">'+esc(s||"Identified")+'</span>';}
@@ -380,7 +425,8 @@ function render(force){
   const ae=document.activeElement;
   if(!force&&tab===lastTab&&ae&&v.contains(ae)&&ae.matches("input[type=search],input[type=text],textarea,select")){ if(tab==="articles"){fillArticles();} return; }
   lastTab=tab;
-  ({home:viewHome,chapters:viewChapters,articles:viewArticles,ideas:viewIdeas,log:viewLog,files:viewFiles})[tab](v);
+  $("#fab").style.display=tab==="pick"?"none":"";
+  ({home:viewHome,pick:viewPick,chapters:viewChapters,articles:viewArticles,ideas:viewIdeas,log:viewLog,files:viewFiles})[tab](v);
 }
 document.addEventListener("click",e=>{const n=e.target.closest("[data-nav]");if(n){location.hash=n.dataset.nav;}});
 
@@ -396,9 +442,10 @@ function viewHome(v){
   h+='<div class="hero"><section class="panel title-card"><div class="panel-h" style="margin-bottom:0"><span class="eyebrow">Working title</span><button class="btn ghost" data-act="editMeta">Edit</button></div>';
   h+='<h1>'+(m.title?esc(m.title):'<span class="muted">Add your working title</span>')+'</h1>';
   if(m.purpose)h+='<p class="muted" style="margin:0">'+esc(m.purpose)+'</p>';
+  h+='<p class="plot"><b>The plot:</b> when adults understand health information better, do they actually act on it? <a href="#pick">Pick your studies</a></p>';
   h+='<div class="path" aria-label="Conceptual pathway"><span>Health information</span><i>→</i><span>Health literacy</span><i>→</i><span>Understanding and application</span><i>→</i><span>Health-related behaviors</span><i>→</i><span>Potential outcomes</span></div>';
   h+='<dl class="kv"><dt>Advisor</dt><dd>'+esc(m.advisor||"Not set")+'</dd><dt>Stage</dt><dd>'+esc(m.stage||"Not set")+'</dd><dt>Next milestone</dt><dd>'+esc(m.nextMilestone||"Not set")+'</dd></dl></section>';
-  h+='<section class="panel"><span class="eyebrow">Toward 25 verified studies</span><div class="ringwrap" style="margin-top:8px"><svg class="ring" width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="'+c.counted+' of 25 verified eligible studies"><circle cx="56" cy="56" r="'+R+'" fill="none" stroke="var(--sunk)" stroke-width="11"/><circle cx="56" cy="56" r="'+R+'" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+(C*pct).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 56 56)"/><text x="56" y="56" text-anchor="middle" font-size="27" font-weight="700" fill="var(--ink)">'+c.counted+'</text><text x="56" y="76" text-anchor="middle" font-size="12" fill="var(--muted)">of 25</text></svg><div class="small"><p style="margin:0 0 6px"><b>'+(25-c.counted>0?(25-c.counted)+' to go.':'Target reached.')+'</b></p><p class="muted" style="margin:0">Only articles marked Eligible and fully verified count here.</p></div></div>';
+  h+='<section class="panel"><span class="eyebrow">Toward 25 verified studies</span><div class="ringwrap" style="margin-top:8px"><svg class="ring" width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="'+c.counted+' of 25 verified eligible studies"><circle cx="56" cy="56" r="'+R+'" fill="none" stroke="var(--sunk)" stroke-width="11"/><circle cx="56" cy="56" r="'+R+'" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+(C*pct).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 56 56)"/><text x="56" y="56" text-anchor="middle" font-size="27" font-weight="700" fill="var(--ink)">'+c.counted+'</text><text x="56" y="76" text-anchor="middle" font-size="12" fill="var(--muted)">of 25</text></svg><div class="small"><p style="margin:0 0 6px"><b>'+(25-c.counted>0?(25-c.counted)+' to go.':'Target reached.')+'</b></p><p class="muted" style="margin:0">Only fully verified studies count here.</p></div></div>';
   h+='<div class="funnel">'+[["Identified",c.identified],["Screened",c.screened],["Verified",c.verified],["Eligible",c.eligible],["Excluded",c.excluded]].map(x=>'<div><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join("")+'</div></section></div>';
 
   h+='<div class="grid2">';
@@ -456,8 +503,8 @@ function viewChapters(v){
 
 /* ---------- ARTICLES ---------- */
 function viewArticles(v){
-  let h='<div class="panel-h"><div><h2>Article tracker</h2><p class="small muted" style="margin:2px 0 0" id="artSummary"></p></div><button class="btn primary" data-act="addArticle">Add article</button></div>';
-  h+='<div class="rule">An article counts toward the 25 only when it is marked <b>Eligible</b> and <b>Verified</b>: publication details, study design, population, health literacy component and behavioral outcome all checked. Quantitative primary studies from 2021 on. No reviews, meta-analyses or qualitative-only studies.</div>';
+  let h='<div class="panel-h"><div><h2>Article tracker</h2><p class="small muted" style="margin:2px 0 0" id="artSummary"></p></div><div class="row"><button class="btn" data-act="quickAdd">Quick add</button><button class="btn primary" data-act="addArticle">Add article</button></div></div>';
+  h+='<div class="rule">A verified study marked <b>Identified</b> is one of your final picks (Keep). An article counts toward the 25 only when it is <b>Verified</b> and marked <b>Eligible</b> or <b>Identified</b>: publication details, study design, population, health literacy component and behavioral outcome all checked. Quantitative primary studies from 2021 on. No reviews, meta-analyses or qualitative-only studies.</div>';
   h+='<div class="toolbar"><input class="search" id="artQuery" type="search" placeholder="Search citation, author, behavior, country" value="'+esc(ui.artQuery)+'" aria-label="Search articles"><div class="chips" id="artChips"></div></div><div id="artList"></div>';
   v.innerHTML=h;
   $("#artQuery").addEventListener("input",e=>{ui.artQuery=e.target.value;fillArticles();});
@@ -470,7 +517,7 @@ function fillArticles(){
   if(chips)chips.innerHTML=["All","Counting"].concat(ART_STATUS).map(s=>{const n=s==="All"?S.articles.length:s==="Counting"?c.counted:S.articles.filter(a=>(a.status||"Identified")===s).length;return '<button class="chip" data-act="artFilter" data-v="'+esc(s)+'" aria-pressed="'+(ui.artStatus===s)+'">'+esc(s)+' '+n+'</button>';}).join("");
   const q=ui.artQuery.toLowerCase();
   let list=S.articles.slice().sort((a,b)=>String(a.aid||"").localeCompare(String(b.aid||""),undefined,{numeric:true})||newest(a,b));
-  if(ui.artStatus==="Counting")list=list.filter(a=>a.status==="Eligible"&&a.verified===true);
+  if(ui.artStatus==="Counting")list=list.filter(isCounted);
   else if(ui.artStatus!=="All")list=list.filter(a=>(a.status||"Identified")===ui.artStatus);
   if(q)list=list.filter(a=>["aid","citation","country","behavior","population","hlMeasure","design","notes","findings"].some(k=>String(a[k]||"").toLowerCase().includes(q)));
   let h="";
@@ -499,6 +546,91 @@ const ART_FIELDS=[
   {k:"fullText",label:"Full text",type:"select",options:["Not checked","Available","Requested","Not available"]},
   {k:"notes",label:"Notes",type:"textarea"}
 ];
+
+/* ---------- PICK (choose the final 20 to 25) ---------- */
+const PICKS={keep:{l:"Keep",c:"k",tone:"good",hint:"Marks Identified"},maybe:{l:"Maybe",c:"m",tone:"warn",hint:"Decide later"},drop:{l:"Drop",c:"d",tone:"bad",hint:"Leave out"}};
+const BRIEF_URL="https://claude.ai/artifact/SQsbWM4rgLaTvmoTQgwSq4";
+function byAid(a,b){return String(a.aid||"").localeCompare(String(b.aid||""),undefined,{numeric:true})||newest(a,b);}
+function pickPool(){return S.articles.filter(a=>isCounted(a)||(a.status==="Identified"&&!a.quick)).sort(byAid);}
+function pickOf(a){if(a.status==="Identified")return "keep";return (a.pick==="maybe"||a.pick==="drop")?a.pick:null;}
+function newFinds(){return S.articles.filter(a=>a.quick&&a.verified!==true).sort(newest);}
+function pickTally(pool){const t={keep:0,maybe:0,drop:0,none:0};pool.forEach(a=>{t[pickOf(a)||"none"]++;});return t;}
+function themeName(id){const t=THEMES.find(x=>x.id===id);return t?t.short:"Several themes";}
+function pickCurrent(pool){
+  let a=pool.find(x=>x.id===ui.pickId);
+  if(!a&&ui.pickId!=="done")a=pool.find(x=>!pickOf(x))||null;
+  return a;
+}
+function goalPanel(pool,t){
+  const k=t.keep;const msg=k<20?(20-k)+" more to reach 20":k<=25?"You are in your 20 to 25 range":(k-25)+" over 25. Move a few to Maybe.";
+  let h='<section class="panel"><div class="goal"><span class="big">'+k+'</span><span><b>kept</b> <span class="muted">(Identified) of your 20 to 25 goal</span></span></div>';
+  h+='<div class="gbar" role="img" aria-label="'+k+' kept. Goal 20 to 25."><u></u><i style="width:'+Math.min(100,k/30*100).toFixed(1)+'%"></i></div><div class="gscale"><span>0</span><span>10</span><span>20</span><span>30</span></div>';
+  h+='<p class="small" style="margin:8px 0 0"><b>'+esc(msg)+'</b></p>';
+  const unv=pool.filter(a=>pickOf(a)==="keep"&&a.verified!==true).length;
+  if(unv)h+='<p class="small" style="margin:6px 0 0;color:var(--bad)">'+unv+' of your kept studies '+(unv>1?'are':'is')+' not verified yet. Ask Claude to check '+(unv>1?'them':'it')+' before you rely on '+(unv>1?'them':'it')+'.</p>';
+  h+='<div class="tally"><span class="pill warn">Maybe '+t.maybe+'</span><span class="pill bad">Drop '+t.drop+'</span><span class="pill">Not decided '+t.none+'</span></div>';
+  return h+'</section>';
+}
+function viewPick(v){
+  const pool=pickPool(), t=pickTally(pool);
+  let h='<div class="stack">';
+  h+='<div class="story"><b>The question you are answering</b><p>When adults understand health information better, do they actually act on it? Keep a study if it helps answer that. <a href="'+BRIEF_URL+'" target="_blank" rel="noopener">Read your story brief</a></p></div>';
+  h+=goalPanel(pool,t);
+  h+='<div class="seg" role="group" aria-label="Show">'+[["review","One at a time"],["keep","Keep "+t.keep],["maybe","Maybe "+t.maybe],["drop","Drop "+t.drop]].map(x=>'<button data-act="pickView" data-v="'+x[0]+'" aria-pressed="'+(ui.pickView===x[0])+'">'+x[1]+'</button>').join("")+'</div>';
+  if(!pool.length)h+='<div class="empty">Your verified studies will appear here once they load.</div>';
+  else if(ui.pickView==="review")h+=pickReview(pool,t);
+  else h+=pickList(pool,ui.pickView);
+  const nf=newFinds();
+  h+='<section class="panel"><div class="panel-h"><h3>Found a new article?</h3><button class="btn primary" data-act="quickAdd">Add it</button></div><p class="small muted" style="margin:0">Paste a link, DOI or title. It is saved as <b>waiting for check</b> and does not count until it is verified. For a proper check, also paste the link to Claude in the project chat.</p>';
+  if(nf.length)h+='<div class="list" style="margin-top:8px">'+nf.map(a=>'<button class="tap item" data-act="editArticle" data-id="'+a.id+'"><div class="item-main"><div class="row"><span class="mono">'+esc(a.aid||"New")+'</span><span class="pill warn">Waiting for check</span></div><div class="small" style="overflow-wrap:anywhere">'+esc(trunc(a.citation,140))+'</div>'+(a.notes?'<div class="small muted">'+esc(trunc(a.notes,120))+'</div>':'')+'</div></button>').join("")+'</div>';
+  h+='</section></div>';
+  v.innerHTML=h;
+  const n=$("#pickNote");if(n)n.addEventListener("change",async e=>{const ok=await patch("articles/"+n.dataset.id,{pickNote:e.target.value.trim()});if(ok)toast("Note saved");});
+}
+function pickReview(pool,t){
+  const a=pickCurrent(pool);
+  if(!a)return '<section class="panel" style="text-align:center"><h3>All '+pool.length+' studies have a decision</h3><p class="small muted">You kept '+t.keep+'. Look over your Keep list, then sort out any Maybes.</p><div class="row" style="justify-content:center"><button class="btn primary" data-act="pickView" data-v="keep">See my Keep list</button><button class="btn" data-act="pickGo" data-id="'+pool[0].id+'">Go through again</button></div></section>';
+  const i=pool.indexOf(a);
+  const doi=String(a.doi||"");const href=/^https?:/i.test(doi)?doi:(/^10\./.test(doi)?"https://doi.org/"+doi:"");
+  const facts=[["Study type",a.design],["Who was studied",[a.population,a.n?"n = "+a.n:""].filter(Boolean).join(", ")],["Health literacy measured with",a.hlMeasure],["Behavior measured",a.behavior],["What they found",a.findings,1],["Weak spots",a.limitations,1]].filter(f=>f[1]);
+  let h='<div class="pcard"><div class="row"><span class="mono">'+esc(a.aid||"")+'</span><span class="pill info">'+esc(themeName(a.theme))+'</span>'+(a.verified!==true?'<span class="pill bad">Not verified</span>':'')+(a.year?'<span class="mono muted">'+esc(a.year)+'</span>':'')+(a.country?'<span class="small muted">'+esc(a.country)+'</span>':'')+(pickOf(a)?'<span class="pill '+PICKS[pickOf(a)].tone+'">'+(pickOf(a)==="keep"?"Keep (Identified)":PICKS[pickOf(a)].l)+'</span>':'')+'</div>';
+  h+='<div class="cite">'+esc(a.citation||"No citation")+'</div>';
+  h+='<dl class="facts">'+facts.map(f=>'<div'+(f[2]?' class="wide"':'')+'><dt>'+esc(f[0])+'</dt><dd>'+esc(f[1])+'</dd></div>').join("")+'</dl>';
+  if(href)h+='<p class="small" style="margin:10px 0 0"><a href="'+esc(href)+'" target="_blank" rel="noopener">Open the article</a></p>';
+  h+='<div class="choose" role="group" aria-label="Your decision">'+Object.keys(PICKS).map(k=>'<button class="'+PICKS[k].c+'" data-act="pickSet" data-id="'+a.id+'" data-v="'+k+'" aria-pressed="'+(pickOf(a)===k)+'">'+PICKS[k].l+'<small>'+PICKS[k].hint+'</small></button>').join("")+'</div>';
+  h+='<label class="small muted" for="pickNote" style="display:block;margin-top:14px;font-weight:700">My note (optional): why keep or drop it?</label><textarea class="note" id="pickNote" data-id="'+a.id+'" placeholder="e.g. Strong sample, shows the link for heart failure self-care">'+esc(a.pickNote||"")+'</textarea>';
+  h+='<div class="pnav"><button class="btn" data-act="pickStep" data-v="-1"'+(i<=0?' disabled':'')+'>Back</button><span class="small muted">'+(i+1)+' of '+pool.length+' · '+t.none+' left to decide</span><button class="btn" data-act="pickStep" data-v="1"'+(i>=pool.length-1?' disabled':'')+'>Skip</button></div></div>';
+  return h;
+}
+function pickList(pool,which){
+  const list=pool.filter(a=>pickOf(a)===which);
+  if(!list.length)return '<div class="empty">Nothing marked '+PICKS[which].l+' yet. Use One at a time to decide.</div>';
+  const row=a=>'<div class="prow"><button class="tap item-main" data-act="pickGo" data-id="'+a.id+'"><div class="row"><span class="mono">'+esc(a.aid||"")+'</span>'+(a.year?'<span class="mono muted">'+esc(a.year)+'</span>':'')+'</div><div class="small" style="overflow-wrap:anywhere">'+esc(trunc(a.citation,120))+'</div><div class="small muted">'+esc([a.design,a.behavior].filter(Boolean).join(" · "))+'</div>'+(a.pickNote?'<div class="small" style="margin-top:2px">Note: '+esc(trunc(a.pickNote,120))+'</div>':'')+'</button><div class="mini" role="group" aria-label="Change decision">'+Object.keys(PICKS).map(k=>'<button class="'+PICKS[k].c+'" data-act="pickSet" data-id="'+a.id+'" data-v="'+k+'" data-stay="1" aria-pressed="'+(pickOf(a)===k)+'" aria-label="'+PICKS[k].l+'">'+PICKS[k].l[0]+'</button>').join("")+'</div></div>';
+  let h='';
+  if(which==="keep"){
+    THEMES.concat([{id:"multiple",short:"Several themes"}]).forEach(th=>{const g=list.filter(a=>th.id==="multiple"?!THEMES.some(x=>x.id===a.theme):a.theme===th.id);if(!g.length&&th.id==="multiple")return;h+='<section class="panel"><div class="panel-h"><h3>'+esc(th.short)+'</h3><span class="pill info">'+g.length+'</span></div>'+(g.length?g.map(row).join(""):'<div class="empty">None kept yet. Aim for a few in every theme.</div>')+'</section>';});
+    h+='<section class="panel"><div class="panel-h"><h3>Your list as text</h3><button class="btn" data-act="pickCopy">Copy</button></div><p class="small muted" style="margin:0">Paste it into an email or a document for your advisor.</p><textarea class="copybox" id="pickText" readonly>'+esc(list.map(a=>(a.aid?a.aid+": ":"")+(a.citation||"")).join("\n\n"))+'</textarea></section>';
+  } else h='<section class="panel">'+list.map(row).join("")+'</section>';
+  return '<div class="stack">'+h+'</div>';
+}
+function nextUndecided(pool,from){for(let j=1;j<=pool.length;j++){const x=pool[(from+j)%pool.length];if(!pickOf(x))return x;}return null;}
+async function pickSet(id,val,stay){
+  const pool=pickPool();const a=pool.find(x=>x.id===id)||find("articles",id);if(!a)return;
+  const v=pickOf(a)===val&&stay?null:val;
+  const ok=await patch("articles/"+id,{pick:v,status:v==="keep"?"Identified":"Eligible",pickedAt:Date.now()});if(!ok)return;
+  if(stay)return;
+  const i=pool.findIndex(x=>x.id===id);a.pick=v;a.status=v==="keep"?"Identified":"Eligible";
+  const nx=nextUndecided(pool,i);
+  ui.pickId=nx?nx.id:(i<pool.length-1?pool[i+1].id:"done");
+  toast(PICKS[val].l+": "+(a.aid||"saved"));
+  render(true);window.scrollTo(0,0);
+}
+const QUICK_FIELDS=[{k:"what",label:"Link, DOI or title",type:"textarea",rows:3,ph:"Paste it here"},{k:"note",label:"Why it caught your eye (optional)",type:"textarea",rows:3}];
+function quickAdd(){
+  openForm({title:"Add an article you found",intro:"It will be saved as waiting for check and will not count toward 25 until it is verified.",fields:QUICK_FIELDS,required:["what"],saveLabel:"Save",
+    onSave:v=>{const n=S.articles.filter(a=>a.quick).length+1;const w=v.what;const isLink=/^(https?:\/\/|doi:|10\.)/i.test(w);
+      return put("articles",null,{aid:"NEW-"+String(n).padStart(2,"0"),citation:w,doi:isLink?w.replace(/^doi:\s*/i,""):"",notes:(v.note?v.note+"\n\n":"")+"Waiting for check (added with Quick add).",status:"Screening",verified:false,design:"Not yet checked",fullText:"Not checked",rq:"Unclear",quick:true,createdAt:Date.now()}).then(ok=>{if(ok)toast("Saved. It will not count until it is checked.");return ok;});}});
+}
 
 /* ---------- IDEAS ---------- */
 function viewIdeas(v){
@@ -654,6 +786,12 @@ document.addEventListener("click",async e=>{
     case "addChapter":case "editChapter":{const c=id?find("chapters",id):null;openForm({title:c?"Edit chapter":"Add chapter",noFocus:!!c,required:["title"],fields:[{k:"num",label:"Number",ph:"6"},{k:"title",label:"Title"},{k:"note",label:"Note",type:"textarea",rows:2},{k:"secs",label:"Sections, one per line",type:"textarea",rows:8,hint:"Status is kept for sections whose names stay the same."}],data:c?{num:c.num,title:c.title,note:c.note,secs:(c.sections||[]).map(s=>s.t).join("\n")}:{num:String(S.chapters.length+1)},
       onSave:v=>{const old=Object.fromEntries((c&&c.sections||[]).map(s=>[s.t,s.s]));const sections=v.secs.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>({t:x,s:old[x]||"Not started"}));return put("chapters",c&&c.id,Object.assign({},c?strip(c):{order:nextOrder("chapters"),createdAt:Date.now()},{num:v.num,title:v.title,note:v.note,sections}));},
       onDelete:c?()=>remove("chapters",c.id):null});break;}
+    case "pickView":ui.pickView=val;if(val==="review"&&ui.pickId==="done")ui.pickId=null;render(true);break;
+    case "pickSet":pickSet(id,val,!!t.dataset.stay);break;
+    case "pickStep":{const pool=pickPool();const cur=pickCurrent(pool);const i=Math.max(0,pool.indexOf(cur));const nx=pool[Math.min(pool.length-1,Math.max(0,i+(+val)))];if(nx){ui.pickId=nx.id;render(true);window.scrollTo(0,0);}break;}
+    case "pickGo":ui.pickId=id;ui.pickView="review";render(true);window.scrollTo(0,0);break;
+    case "pickCopy":{const ta=$("#pickText");if(!ta)break;ta.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(ta.value);ok=true;}}catch(_){}if(!ok){try{ok=document.execCommand("copy");}catch(_){}}toast(ok?"Copied":"Press and hold the text to copy it");break;}
+    case "quickAdd":quickAdd();break;
     case "exportBackup":exportBackup();break;
     case "loadCloud":loadCloud(false);break;
     case "artFilter":ui.artStatus=val;fillArticles();break;

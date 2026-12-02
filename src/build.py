@@ -8,6 +8,7 @@ def rep(a,b,count=1):
     src=src.replace(a,b,count)
 rep('setSync(true,canWrite?"Saved live":"View only")','setSync(true,window.OFFLINE?"On this phone":(canWrite?"Saved live":"View only"))')
 rep('Open questions for Dr. Rae','Open questions for your advisor')
+rep('a document for Dr. Rae.','a document for your advisor.')
 # empty-state banner on Home
 rep("  let h='<div class=\"stack\">';\n  h+='<div class=\"hero\">","  let h='<div class=\"stack\">';\n  if(window.OFFLINE&&!S.rqs.length&&!S.articles.length&&!S.chapters.length)h+='<div class=\"banner\">Nothing is saved in this app yet. Tap the button below to load your chapters, studies and notes.<div style=\"margin-top:10px\"><button class=\"btn primary\" data-act=\"loadCloud\">Load my dissertation</button></div></div>';\n  h+='<div class=\"hero\">")
 # backup panel in Files

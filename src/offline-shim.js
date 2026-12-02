@@ -48,11 +48,13 @@ document.addEventListener("click",async e=>{const a=e.target.closest&&e.target.c
 window.claude={use:async n=>{await ready;return n==="db"?db:n==="user"?user:n==="assets"?assets:null;}};
 
 /* backup and import */
+/* When merging, never undo the person's own picks: keep their Keep/Maybe/Drop, notes, and an "Identified" status. */
+function keepMine(c,cur,inc){const out=Object.assign({},cur,inc);if(c==="articles"){["pick","pickNote","pickedAt"].forEach(k=>{if(cur[k]!==undefined&&inc[k]===undefined)out[k]=cur[k];});if(cur.status==="Identified"||cur.pick)out.status=cur.status;}return out;}
 window.offlineData={
   exportObject(){return{app:"knowing-to-doing",version:1,exportedAt:new Date().toISOString(),collections:clone(state.collections)};},
   async importObject(obj,mode){await ready;if(!obj||typeof obj!=="object"||!obj.collections||typeof obj.collections!=="object")throw new Error("This file is not a dashboard backup.");
     let n=0;if(mode==="replace")state.collections={};
-    for(const c of Object.keys(obj.collections)){if(!/^[a-z]+$/.test(c))continue;const src=obj.collections[c];if(!src||typeof src!=="object")continue;for(const id of Object.keys(src)){if(src[id]&&typeof src[id]==="object"){col(c)[id]=clone(src[id]);n++;}}}
+    for(const c of Object.keys(obj.collections)){if(!/^[a-z]+$/.test(c))continue;const src=obj.collections[c];if(!src||typeof src!=="object")continue;for(const id of Object.keys(src)){if(src[id]&&typeof src[id]==="object"){const cur=col(c)[id];col(c)[id]=(mode!=="replace"&&cur&&typeof cur==="object")?keepMine(c,cur,clone(src[id])):clone(src[id]);n++;}}}
     if(idb)await kvSet("state",state);emitAll();return n;},
   async counts(){await ready;const o={};Object.keys(state.collections).forEach(c=>o[c]=Object.keys(state.collections[c]).length);return o;},
   async lastBackup(){await ready;return idb?kvGet("lastBackup"):null;},
