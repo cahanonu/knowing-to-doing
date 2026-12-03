@@ -15,7 +15,7 @@
 (function(){
 "use strict";
 window.OFFLINE=true;
-window.APP_VERSION="ktd-v9";
+window.APP_VERSION="ktd-v10";
 window.updateApp=async function(){try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs){await r.unregister();}}if(window.caches){for(const k of await caches.keys())await caches.delete(k);}}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);};
 const DBN="knowing-to-doing", VER=1;
 let idb=null;
