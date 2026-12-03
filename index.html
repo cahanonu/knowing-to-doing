@@ -15,7 +15,7 @@
 (function(){
 "use strict";
 window.OFFLINE=true;
-window.APP_VERSION="ktd-v8";
+window.APP_VERSION="ktd-v9";
 window.updateApp=async function(){try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs){await r.unregister();}}if(window.caches){for(const k of await caches.keys())await caches.delete(k);}}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);};
 const DBN="knowing-to-doing", VER=1;
 let idb=null;
@@ -562,7 +562,8 @@ const BRIEF_URL="https://claude.ai/artifact/X7SL5N3M3m29x748rfCq7U";
 function byAid(a,b){return String(a.aid||"").localeCompare(String(b.aid||""),undefined,{numeric:true})||newest(a,b);}
 function pickPool(){return S.articles.filter(a=>isCounted(a)||(a.status==="Identified"&&!a.quick)).sort(byAid);}
 function isTrial(a){return a.trial==="rct";}
-function scopedPool(){const p=pickPool();return ui.pickScope==="trials"?p.filter(isTrial):p;}
+function isDiscuss(a){return !!a.discuss;}
+function scopedPool(){const p=pickPool();return ui.pickScope==="trials"?p.filter(isTrial):ui.pickScope==="discuss"?p.filter(isDiscuss):p;}
 function pickOf(a){if(a.status==="Identified")return "keep";return (a.pick==="maybe"||a.pick==="drop")?a.pick:null;}
 function newFinds(){return S.articles.filter(a=>a.quick&&a.verified!==true).sort(newest);}
 function pickTally(pool){const t={keep:0,maybe:0,drop:0,none:0};pool.forEach(a=>{t[pickOf(a)||"none"]++;});return t;}
@@ -584,13 +585,16 @@ function goalPanel(pool,t){
 }
 function viewPick(v){
   const all=pickPool(), tAll=pickTally(all), nTr=all.filter(isTrial).length;
+  const nDi=all.filter(isDiscuss).length;
   if(ui.pickScope==="trials"&&!nTr)ui.pickScope="all";
+  if(ui.pickScope==="discuss"&&!nDi)ui.pickScope="all";
   const pool=scopedPool(), t=pickTally(pool);
   let h='<div class="stack">';
   h+='<div class="story"><b>The question you are answering</b><p>When adults understand health information better, do they actually act on it? Keep a study if it helps answer that. <a href="'+BRIEF_URL+'" target="_blank" rel="noopener">Read your story brief</a></p></div>';
   h+=goalPanel(all,tAll);
-  h+='<div class="seg" role="group" aria-label="Which studies">'+[["trials","Trials first ("+nTr+")"],["all","All studies ("+all.length+")"]].map(x=>'<button data-act="pickScope" data-v="'+x[0]+'" aria-pressed="'+(ui.pickScope===x[0])+'">'+x[1]+'</button>').join("")+'</div>';
+  h+='<div class="seg" role="group" aria-label="Which studies">'+[["trials","Trials first ("+nTr+")"],["discuss","For discussion ("+nDi+")"],["all","All studies ("+all.length+")"]].map(x=>'<button data-act="pickScope" data-v="'+x[0]+'" aria-pressed="'+(ui.pickScope===x[0])+'">'+x[1]+'</button>').join("")+'</div>';
   if(ui.pickScope==="trials")h+='<p class="small muted" style="margin:-6px 0 0">These are the verified randomized trials. Start here, then go to All studies for the cross-sectional and other designs you are checking with your advisor.</p>';
+  if(ui.pickScope==="discuss")h+='<p class="small muted" style="margin:-6px 0 0">Verified studies that stand out for your Discussion chapter: no link found, the opposite of what was expected, a link that fades once other factors are counted, or results that depend on other things. Each card says why in plain words. They still count toward your 25 if you keep them.</p>';
   h+='<div class="seg" role="group" aria-label="Show">'+[["review","One at a time"],["keep","Keep "+t.keep],["maybe","Maybe "+t.maybe],["drop","Drop "+t.drop]].map(x=>'<button data-act="pickView" data-v="'+x[0]+'" aria-pressed="'+(ui.pickView===x[0])+'">'+x[1]+'</button>').join("")+'</div>';
   if(!pool.length)h+='<div class="empty">Your verified studies will appear here once they load.</div>';
   else if(ui.pickView==="review")h+=pickReview(pool,t);
@@ -609,8 +613,9 @@ function pickReview(pool,t){
   const i=pool.indexOf(a);
   const doi=String(a.doi||"");const href=/^https?:/i.test(doi)?doi:(/^10\./.test(doi)?"https://doi.org/"+doi:"");
   const facts=[["Study type",a.design],["Who was studied",[a.population,a.n?"n = "+a.n:""].filter(Boolean).join(", ")],["Health literacy measured with",a.hlMeasure],["Behavior measured",a.behavior],["What they found",a.findings,1],["Weak spots",a.limitations,1]].filter(f=>f[1]);
-  let h='<div class="pcard"><div class="row"><span class="mono">'+esc(a.aid||"")+'</span><span class="pill info">'+esc(themeName(a.theme))+'</span>'+(isTrial(a)?'<span class="pill good">Randomized trial</span>':'')+(a.verified!==true?'<span class="pill bad">Not verified</span>':'')+(a.year?'<span class="mono muted">'+esc(a.year)+'</span>':'')+(a.country?'<span class="small muted">'+esc(a.country)+'</span>':'')+(pickOf(a)?'<span class="pill '+PICKS[pickOf(a)].tone+'">'+(pickOf(a)==="keep"?"Keep (Identified)":PICKS[pickOf(a)].l)+'</span>':'')+'</div>';
+  let h='<div class="pcard"><div class="row"><span class="mono">'+esc(a.aid||"")+'</span><span class="pill info">'+esc(themeName(a.theme))+'</span>'+(isTrial(a)?'<span class="pill good">Randomized trial</span>':'')+(isDiscuss(a)?'<span class="pill warn">For discussion: '+esc(a.discussType||"stands out")+'</span>':'')+(a.verified!==true?'<span class="pill bad">Not verified</span>':'')+(a.year?'<span class="mono muted">'+esc(a.year)+'</span>':'')+(a.country?'<span class="small muted">'+esc(a.country)+'</span>':'')+(pickOf(a)?'<span class="pill '+PICKS[pickOf(a)].tone+'">'+(pickOf(a)==="keep"?"Keep (Identified)":PICKS[pickOf(a)].l)+'</span>':'')+'</div>';
   h+='<div class="cite">'+esc(a.citation||"No citation")+'</div>';
+  if(isDiscuss(a))h+='<p class="small" style="margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--warn);background:var(--warn-soft);border-radius:6px"><b>Why it stands out:</b> '+esc(a.discuss)+'</p>';
   h+='<dl class="facts">'+facts.map(f=>'<div'+(f[2]?' class="wide"':'')+'><dt>'+esc(f[0])+'</dt><dd>'+esc(f[1])+'</dd></div>').join("")+'</dl>';
   if(href)h+='<p class="small" style="margin:10px 0 0"><a href="'+esc(href)+'" target="_blank" rel="noopener">Open the article</a></p>';
   h+='<div class="choose" role="group" aria-label="Your decision">'+Object.keys(PICKS).map(k=>'<button class="'+PICKS[k].c+'" data-act="pickSet" data-id="'+a.id+'" data-v="'+k+'" aria-pressed="'+(pickOf(a)===k)+'">'+PICKS[k].l+'<small>'+PICKS[k].hint+'</small></button>').join("")+'</div>';
@@ -806,7 +811,7 @@ document.addEventListener("click",async e=>{
     case "pickSet":pickSet(id,val,!!t.dataset.stay);break;
     case "pickStep":{const pool=scopedPool();const cur=pickCurrent(pool);const i=Math.max(0,pool.indexOf(cur));const nx=pool[Math.min(pool.length-1,Math.max(0,i+(+val)))];if(nx){ui.pickId=nx.id;render(true);window.scrollTo(0,0);}break;}
     case "pickScope":ui.pickScope=val;ui.pickId=null;ui.pickView="review";render(true);break;
-    case "pickGo":{const g=find("articles",id);if(g&&!isTrial(g))ui.pickScope="all";}ui.pickId=id;ui.pickView="review";render(true);window.scrollTo(0,0);break;
+    case "pickGo":{const g=find("articles",id);if(g&&((ui.pickScope==="trials"&&!isTrial(g))||(ui.pickScope==="discuss"&&!isDiscuss(g))))ui.pickScope="all";}ui.pickId=id;ui.pickView="review";render(true);window.scrollTo(0,0);break;
     case "pickCopy":{const ta=$("#pickText");if(!ta)break;ta.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(ta.value);ok=true;}}catch(_){}if(!ok){try{ok=document.execCommand("copy");}catch(_){}}toast(ok?"Copied":"Press and hold the text to copy it");break;}
     case "quickAdd":quickAdd();break;
     case "exportBackup":exportBackup();break;
